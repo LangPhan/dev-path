@@ -1,0 +1,6 @@
+{
+  "name": "DevPath Fullstack Studio",
+  "description": "Nền tảng tự học lập trình Fullstack tương tác (React/Next.js, Java Spring Boot, SQL, CI/CD, AWS, System Design) kèm theo dõi lộ trình học tập cá nhân.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
