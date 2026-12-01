@@ -9,6 +9,7 @@ import {
 } from '@/lib/navigation';
 import { StudyProgressProvider } from '@/components/providers/StudyProgressProvider';
 import { StudioShell } from '@/components/layout/StudioShell';
+import { Analytics } from '@vercel/analytics/next';
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ['latin', 'vietnamese'],
@@ -122,6 +123,7 @@ export default function RootLayout({
             {children}
           </StudioShell>
         </StudyProgressProvider>
+        <Analytics />
       </body>
     </html>
   );
