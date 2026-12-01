@@ -103,3 +103,26 @@ export function buildCapstoneNavMeta(
   }));
 }
 
+export interface CurriculumOverviewStats {
+  totalTracks: number;
+  totalLessons: number;
+  totalMinutes: number;
+  totalWeeks: number;
+  totalCapstoneStages: number;
+}
+
+export function computeCurriculumOverviewStats(
+  tracks: TrackNavMeta[],
+  lessons: LessonNavMeta[],
+  capstoneStageCount: number
+): CurriculumOverviewStats {
+  return {
+    totalTracks: tracks.length,
+    totalLessons: lessons.length,
+    totalMinutes: lessons.reduce((acc, l) => acc + l.durationMinutes, 0),
+    totalWeeks: tracks.reduce((acc, t) => acc + t.estimatedWeeks, 0),
+    totalCapstoneStages: capstoneStageCount,
+  };
+}
+
+

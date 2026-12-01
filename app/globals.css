@@ -1,9 +1,48 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+:root {
+  --background: #f8f9fc;
+  --foreground: #0b0a14;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --muted: #eef0f6;
+  --muted-foreground: #52586c;
+  --border: #e2e6f0;
+  --primary: #7c3aed;
+  --primary-foreground: #ffffff;
+  --accent: #f1effc;
+  --accent-foreground: #4c1d95;
+}
+
+.dark {
+  --background: #070510;
+  --foreground: #f4f4f8;
+  --card: #0e0b1c;
+  --card-foreground: #f1f5f9;
+  --muted: #18142b;
+  --muted-foreground: #9b97b2;
+  --border: #231d3d;
+  --primary: #8b5cf6;
+  --primary-foreground: #ffffff;
+  --accent: #1a1433;
+  --accent-foreground: #e9d5ff;
+}
+
 @theme inline {
   --font-sans: var(--font-sans), "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
 }
 
 @layer base {

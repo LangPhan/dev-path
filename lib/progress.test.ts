@@ -256,5 +256,20 @@ test('buildTrackNavCatalog and getLessonHref generate standard Next.js App Route
 
   const capstoneMeta = buildCapstoneNavMeta(CAPSTONE_STAGES);
   assert.equal(capstoneMeta.length, CAPSTONE_STAGES.length);
+
+  const { computeCurriculumOverviewStats } = await import('./navigation');
+  const overview = computeCurriculumOverviewStats(
+    trackCatalog,
+    lessonCatalog,
+    CAPSTONE_STAGES.length
+  );
+  assert.deepEqual(overview, {
+    totalTracks: 1,
+    totalLessons: 2,
+    totalMinutes: 45,
+    totalWeeks: 6,
+    totalCapstoneStages: CAPSTONE_STAGES.length,
+  });
 });
+
 

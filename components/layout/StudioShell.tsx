@@ -18,6 +18,7 @@ import {
   ReadingProgressBeam,
   ThemeSwitcher,
 } from '@/components/ui/avara-primitives';
+import { PageTransition } from '@/components/layout/PageTransition';
 
 interface StudioShellProps {
   tracks: TrackNavMeta[];
@@ -36,6 +37,8 @@ export function StudioShell({
   const { state, theme, setTheme } = useStudyProgress();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const isHomePage = pathname === '/';
 
   const activeView: AppViewMode = useMemo(() => {
     if (pathname.startsWith('/capstone')) return 'capstone';
@@ -79,6 +82,10 @@ export function StudioShell({
     activeView === 'capstone'
       ? getLessonHref(activeTrack.id, activeLesson.id)
       : '/capstone';
+
+  if (isHomePage) {
+    return <PageTransition>{children}</PageTransition>;
+  }
 
   return (
     <div className="min-h-screen flex bg-[#F8F9FC] dark:bg-[#070510] text-slate-900 dark:text-slate-100">
@@ -171,7 +178,7 @@ export function StudioShell({
           </div>
         </header>
 
-        {children}
+        <PageTransition>{children}</PageTransition>
       </main>
     </div>
   );

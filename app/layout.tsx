@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Inter, JetBrains_Mono } from 'next/font/google';
+import { JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 import { ALL_LESSONS, LEARNING_TRACKS } from '@/lib/curriculum';
 import { CAPSTONE_STAGES } from '@/lib/capstone-project';
@@ -10,7 +10,7 @@ import {
 import { StudyProgressProvider } from '@/components/providers/StudyProgressProvider';
 import { StudioShell } from '@/components/layout/StudioShell';
 
-const inter = Inter({
+const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ['latin', 'vietnamese'],
   variable: '--font-sans',
   display: 'swap',
@@ -43,7 +43,7 @@ export const metadata: Metadata = {
   ],
   authors: [{ name: 'DevPath Fullstack Studio' }],
   alternates: {
-    canonical: '/courses/react-nextjs/lessons/react-about-and-nextjs',
+    canonical: '/',
   },
   openGraph: {
     title: 'DevPath Fullstack Studio — Tự học Lập trình & Theo dõi Lộ trình Fullstack',
@@ -102,7 +102,7 @@ export default function RootLayout({
     <html
       lang="vi"
       data-scroll-behavior="smooth"
-      className={`dark ${inter.variable} ${jetbrainsMono.variable}`}
+      className={`dark ${plusJakartaSans.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
       <body

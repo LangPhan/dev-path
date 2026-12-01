@@ -103,8 +103,9 @@ export function CourseSidebar({
       {/* Top Brand Header */}
       <div className="flex items-center justify-between px-4 pt-4 pb-3 border-b border-slate-200/70 dark:border-[#1B1730]">
         <Link
-          href={getLessonHref('react-nextjs', 'react-about-and-nextjs')}
+          href="/"
           onClick={onNavigate}
+          title="Về trang chủ DevPath Fullstack Studio"
           className="flex items-center gap-2.5 text-left group cursor-pointer"
         >
           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-600 text-white shadow-xs shadow-violet-600/30">
