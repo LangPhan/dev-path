@@ -85,7 +85,10 @@ export const MagicBentoCard = React.forwardRef<
 
       {/* 2. Highlight: Continuously Spinning Conic Gradient */}
       {highlight && (
-        <div className="absolute inset-[-100%] animate-[spin_4s_linear_infinite] bg-[conic-gradient(from_90deg_at_50%_50%,transparent_0%,var(--mb-color)_50%,transparent_100%)] opacity-70 dark:opacity-90 group-hover:opacity-100 transition-opacity duration-500" />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-[-35%] will-change-transform animate-[spin_6s_linear_infinite] motion-reduce:animate-none bg-[conic-gradient(from_90deg_at_50%_50%,transparent_0%,var(--mb-color)_50%,transparent_100%)] opacity-70 dark:opacity-90 group-hover:opacity-100 transition-opacity duration-500"
+        />
       )}
 
       {/* 3. Hover: Mouse-Tracking Border Spotlight */}

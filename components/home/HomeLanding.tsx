@@ -82,20 +82,20 @@ const HERO_CODE_TABS = [
     language: 'tsx',
     href: '/courses/react-nextjs/lessons/nextjs-app-router-rsc',
     lessonLabel: 'Ch. 10: Server & Client RSC',
-    code: `// Server Component — chạy 100% trên server, 0KB JS gửi xuống browser
+    code: `// Server Component — 0KB JS gửi xuống browser
 export default async function OrderDetailPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const order = await fetchOrderFromSpringBff(id);
+  const order = await fetchOrderFromBff(id);
 
   return (
     <section className="space-y-6">
       <OrderSummaryHeader order={order} />
-      {/* Chỉ nút thanh toán cần tương tác mới đánh dấu 'use client' */}
-      <CheckoutActionButton orderId={order.id} total={order.total} />
+      {/* Chỉ tách nút thanh toán sang Client */}
+      <CheckoutButton orderId={order.id} />
     </section>
   );
 }`,
