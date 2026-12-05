@@ -9,7 +9,9 @@ import {
   Check,
   CheckCircle2,
   ChevronRight,
+  ExternalLink,
   NotebookPen,
+  PlayCircle,
   Rocket,
   Save,
   Sparkles,
@@ -65,6 +67,9 @@ export function LessonWorkspace({
 
   const [noteDraft, setNoteDraft] = useState(entry?.note ?? '');
   const [noteSavedFeedback, setNoteSavedFeedback] = useState(false);
+  const [activeVideoStart, setActiveVideoStart] = useState<number>(
+    lesson.videoSource?.defaultStartSeconds ?? 0
+  );
   const [activeHeadingId, setActiveHeadingId] = useState<string>(
     lesson.sections[0]?.id ?? 'summary'
   );
@@ -77,9 +82,10 @@ export function LessonWorkspace({
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setNoteDraft(entry?.note ?? '');
+      setActiveVideoStart(lesson.videoSource?.defaultStartSeconds ?? 0);
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [hydrated, lesson.id, entry?.note]);
+  }, [hydrated, lesson.id, entry?.note, lesson.videoSource?.defaultStartSeconds]);
 
   const headings: TocHeading[] = useMemo(() => {
     const items: TocHeading[] = lesson.sections.map((s) => ({
@@ -221,6 +227,84 @@ export function LessonWorkspace({
           </ModernButton>
         </div>
       </motion.header>
+
+      {/* Embedded YouTube Course Companion & Chapter Jumper */}
+      {lesson.videoSource && (
+        <SurfacePanel className="mt-8 overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-[#211C38] px-5 py-3.5 bg-slate-50/80 dark:bg-[#120E23]">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <PlayCircle className="h-4 w-4 text-violet-500 shrink-0" />
+              <div className="min-w-0">
+                <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">
+                  Video bài giảng gốc: {lesson.videoSource.title}
+                </div>
+                <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                  {lesson.videoSource.author} · {lesson.videoSource.durationLabel}
+                </div>
+              </div>
+            </div>
+            <a
+              href={lesson.videoSource.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-violet-600 dark:text-violet-400 hover:underline whitespace-nowrap shrink-0"
+            >
+              <span>Xem trên YouTube</span>
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          </div>
+
+          <div className="aspect-video w-full bg-black">
+            <iframe
+              key={`${lesson.videoSource.youtubeId}-${activeVideoStart}`}
+              src={`https://www.youtube.com/embed/${lesson.videoSource.youtubeId}?start=${activeVideoStart}&rel=0`}
+              title={lesson.videoSource.title}
+              className="h-full w-full border-0"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              referrerPolicy="strict-origin-when-cross-origin"
+              allowFullScreen
+            />
+          </div>
+
+          {lesson.videoSource.chapters.length > 0 && (
+            <div className="p-4 sm:p-5 space-y-2.5 bg-white dark:bg-[#0D0A1A]">
+              <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Mốc thời gian 5 học phần trong video (bấm để tua nhanh tới từng phần):
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {lesson.videoSource.chapters.map((ch) => {
+                  const isCurrent = activeVideoStart === ch.startSeconds;
+                  return (
+                    <button
+                      key={ch.timeLabel}
+                      type="button"
+                      onClick={() => setActiveVideoStart(ch.startSeconds)}
+                      className={cn(
+                        'flex items-start gap-2.5 rounded-xl border p-2.5 text-left transition-colors cursor-pointer',
+                        isCurrent
+                          ? 'border-violet-500/60 bg-violet-500/10 text-slate-900 dark:text-white'
+                          : 'border-slate-200/80 dark:border-[#221C3A] bg-slate-50/70 dark:bg-[#130F24] hover:border-violet-500/40 text-slate-700 dark:text-slate-300'
+                      )}
+                    >
+                      <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-violet-500/15 text-violet-600 dark:text-violet-300 shrink-0 tabular-nums">
+                        {ch.timeLabel}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold truncate">
+                          {ch.title}
+                        </div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
+                          {ch.summary}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </SurfacePanel>
+      )}
 
       {/* Main Content Sections */}
       <div className="mt-10 space-y-14">

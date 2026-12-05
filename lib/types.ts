@@ -93,14 +93,34 @@ export type LabType =
   | 'nextjs-rsc-lab'
   | 'spring-lifecycle-lab'
   | 'sql-explain-lab'
+  | 'sql-query-engine-lab'
   | 'cicd-pipeline-lab'
   | 'aws-topology-lab'
-  | 'system-design-lab';
+  | 'aws-networking-lab'
+  | 'system-design-lab'
+  | 'sd-resilience-lab';
 
 export interface FlashcardItem {
   id: string;
   front: string;
   back: string;
+}
+
+export interface LessonVideoChapter {
+  timeLabel: string;
+  startSeconds: number;
+  title: string;
+  summary: string;
+}
+
+export interface LessonVideoSource {
+  youtubeId: string;
+  url: string;
+  title: string;
+  author: string;
+  durationLabel: string;
+  defaultStartSeconds?: number;
+  chapters: LessonVideoChapter[];
 }
 
 export interface LessonSection {
@@ -141,6 +161,7 @@ export interface Lesson {
   durationMinutes: number;
   level: LessonLevel;
   keyTakeaway: string;
+  videoSource?: LessonVideoSource;
   sections: LessonSection[];
   finalQuiz: {
     title: string;

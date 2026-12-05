@@ -17,8 +17,12 @@ import {
 } from 'lucide-react';
 import type { LabType } from '@/lib/types';
 import {
+  type SqlPlaygroundScenarioId,
+  computeAwsNetworkingPacketTrace,
   computeNextjsRscMetrics,
+  computeSqlQueryPlayground,
   computeSystemDesignMetrics,
+  computeSystemDesignResilience,
 } from '@/lib/progress';
 import { ModernButton, SurfacePanel } from '@/components/ui/avara-primitives';
 import { cn } from '@/lib/utils';
@@ -41,12 +45,18 @@ export function InteractiveLab({
       return <SpringLifecycleLab title={title} description={description} />;
     case 'sql-explain-lab':
       return <SqlExplainLab title={title} description={description} />;
+    case 'sql-query-engine-lab':
+      return <SqlQueryEngineLab title={title} description={description} />;
     case 'cicd-pipeline-lab':
       return <CicdPipelineLab title={title} description={description} />;
     case 'aws-topology-lab':
       return <AwsTopologyLab title={title} description={description} />;
+    case 'aws-networking-lab':
+      return <AwsNetworkingLab title={title} description={description} />;
     case 'system-design-lab':
       return <SystemDesignLab title={title} description={description} />;
+    case 'sd-resilience-lab':
+      return <SystemDesignResilienceLab title={title} description={description} />;
     case 'react-rerender-lab':
       return <ReactRerenderLab title={title} description={description} />;
     case 'react-state-lab':
@@ -554,6 +564,169 @@ WHERE user_id = 1042
   );
 }
 
+const SQL_PLAYGROUND_SCENARIOS: {
+  id: SqlPlaygroundScenarioId;
+  label: string;
+  moduleTag: string;
+}[] = [
+  {
+    id: 'left-join-on-vs-where',
+    label: 'LEFT JOIN: Lọc ở ON vs WHERE',
+    moduleTag: 'Module 7 · Joins',
+  },
+  {
+    id: 'not-in-null-trap',
+    label: 'Bẫy NULL trong NOT IN vs NOT EXISTS',
+    moduleTag: 'Module 8 · Subqueries',
+  },
+  {
+    id: 'window-top-n-ranking',
+    label: 'Window Function: ROW_NUMBER vs DENSE_RANK',
+    moduleTag: 'Module 9 · Window',
+  },
+  {
+    id: 'float-vs-numeric-money',
+    label: 'Tiền tệ: FLOAT vs NUMERIC(12,2)',
+    moduleTag: 'Module 2 · Data Types',
+  },
+];
+
+function SqlQueryEngineLab({
+  title,
+  description,
+}: {
+  title: string;
+  description: string;
+}) {
+  const [scenarioId, setScenarioId] = useState<SqlPlaygroundScenarioId>(
+    'left-join-on-vs-where'
+  );
+  const [mode, setMode] = useState<'pitfall' | 'senior'>('pitfall');
+
+  const result = computeSqlQueryPlayground(scenarioId, mode);
+
+  return (
+    <SurfacePanel className="overflow-hidden">
+      <LabHeader
+        icon={<Database className="h-4 w-4" />}
+        title={title}
+        description={description}
+        tag="SQL Interactive Sandbox"
+      />
+      <div className="p-5 space-y-4">
+        <div className="flex flex-wrap gap-2">
+          {SQL_PLAYGROUND_SCENARIOS.map((sc) => {
+            const active = sc.id === scenarioId;
+            return (
+              <button
+                key={sc.id}
+                type="button"
+                onClick={() => setScenarioId(sc.id)}
+                className={cn(
+                  'rounded-lg border px-3 py-2 text-left text-xs transition-colors cursor-pointer',
+                  active
+                    ? 'border-violet-500 bg-violet-500/15 text-slate-900 dark:text-white font-semibold'
+                    : 'border-slate-200 dark:border-[#262040] bg-slate-50/70 dark:bg-[#110D22] text-slate-600 dark:text-slate-400 hover:border-violet-500/40'
+                )}
+              >
+                <span className="block font-mono text-[10px] text-violet-600 dark:text-violet-400">
+                  {sc.moduleTag}
+                </span>
+                <span>{sc.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="inline-flex items-center gap-1 rounded-xl bg-slate-100 dark:bg-[#141026] p-1">
+          <button
+            type="button"
+            onClick={() => setMode('pitfall')}
+            className={cn(
+              'rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer',
+              mode === 'pitfall'
+                ? 'bg-rose-600 text-white'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            )}
+          >
+            Chạy thử: Bẫy SQL thường gặp
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode('senior')}
+            className={cn(
+              'rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer',
+              mode === 'senior'
+                ? 'bg-emerald-600 text-white'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            )}
+          >
+            Chạy thử: Chuẩn Senior Production
+          </button>
+        </div>
+
+        <pre className="rounded-lg border border-slate-200 dark:border-[#241E3D] bg-slate-950 text-slate-200 p-4 text-xs font-mono overflow-x-auto leading-relaxed">
+          {result.sqlSnippet}
+        </pre>
+
+        <div className="rounded-xl border border-slate-200 dark:border-[#241E3D] overflow-hidden">
+          <div className="flex items-center justify-between px-4 py-2 bg-slate-100/80 dark:bg-[#130F24] border-b border-slate-200 dark:border-[#211C38] text-xs font-mono">
+            <span className="text-slate-700 dark:text-slate-300 font-semibold">
+              Kết quả truy vấn trả về ({result.returnedRowCount} dòng)
+            </span>
+            <span
+              className={cn(
+                'font-bold',
+                mode === 'senior'
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : 'text-rose-600 dark:text-rose-400'
+              )}
+            >
+              {mode === 'senior' ? 'CHUẨN XÁC' : 'SAI LỆCH / RỦI RO'}
+            </span>
+          </div>
+          <div className="divide-y divide-slate-200/80 dark:divide-[#1E1933] bg-white dark:bg-[#0B0818] text-xs font-mono">
+            {result.sampleRows.map((r, i) => (
+              <div
+                key={i}
+                className="grid grid-cols-1 sm:grid-cols-3 gap-2 px-4 py-2.5"
+              >
+                <span className="font-semibold text-slate-900 dark:text-slate-100">
+                  {r.col1}
+                </span>
+                <span className="text-violet-600 dark:text-violet-400">
+                  {r.col2}
+                </span>
+                <span className="text-slate-600 dark:text-slate-400">
+                  {r.col3}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div
+          className={cn(
+            'rounded-lg border px-4 py-3 text-xs leading-relaxed space-y-1',
+            mode === 'senior'
+              ? 'border-emerald-500/35 bg-emerald-500/[0.06] text-slate-800 dark:text-slate-200'
+              : 'border-rose-500/40 bg-rose-500/[0.08] text-slate-800 dark:text-slate-200'
+          )}
+        >
+          <div>
+            <span className="font-semibold">Cơ chế thực thi: </span>
+            <span>{result.executionNote}</span>
+          </div>
+          <div>
+            <span className="font-semibold">Kết luận: </span>
+            <span>{result.verdict}</span>
+          </div>
+        </div>
+      </div>
+    </SurfacePanel>
+  );
+}
+
 function CicdPipelineLab({
   title,
   description,
@@ -773,6 +946,230 @@ function AwsTopologyLab({
   );
 }
 
+function AwsNetworkingLab({
+  title,
+  description,
+}: {
+  title: string;
+  description: string;
+}) {
+  const [subnetPrefix, setSubnetPrefix] = useState(24);
+  const [routeTableHasIgwOrNat, setRouteTableHasIgwOrNat] = useState(true);
+  const [naclAllowsInbound443, setNaclAllowsInbound443] = useState(true);
+  const [naclAllowsOutboundEphemeral, setNaclAllowsOutboundEphemeral] =
+    useState(true);
+  const [sgAllowsInbound443, setSgAllowsInbound443] = useState(true);
+
+  const trace = computeAwsNetworkingPacketTrace({
+    subnetPrefix,
+    routeTableHasIgwOrNat,
+    naclAllowsInbound443,
+    naclAllowsOutboundEphemeral,
+    sgAllowsInbound443,
+  });
+
+  const hops = [
+    {
+      id: 'route',
+      label: '1. Route Table (0.0.0.0/0 → IGW)',
+      passed: routeTableHasIgwOrNat,
+    },
+    {
+      id: 'nacl-in',
+      label: '2. NACL Inbound (Allow TCP 443)',
+      passed: routeTableHasIgwOrNat && naclAllowsInbound443,
+    },
+    {
+      id: 'sg-in',
+      label: '3. Security Group Inbound (TCP 443)',
+      passed:
+        routeTableHasIgwOrNat && naclAllowsInbound443 && sgAllowsInbound443,
+    },
+    {
+      id: 'sg-out',
+      label: '4. SG Outbound (Tự động nhờ Stateful)',
+      passed:
+        routeTableHasIgwOrNat && naclAllowsInbound443 && sgAllowsInbound443,
+    },
+    {
+      id: 'nacl-out',
+      label: '5. NACL Outbound (Ephemeral 1024–65535)',
+      passed: trace.roundTripSuccess,
+    },
+  ];
+
+  return (
+    <SurfacePanel className="overflow-hidden">
+      <LabHeader
+        icon={<Server className="h-4 w-4" />}
+        title={title}
+        description={description}
+        tag="CIDR & Packet Tracer"
+      />
+      <div className="p-5 space-y-5">
+        {/* Part 1: CIDR & 5 Reserved IPs Calculator */}
+        <div className="rounded-xl border border-slate-200 dark:border-[#241E3D] bg-slate-50/70 dark:bg-[#0A0816] p-4 space-y-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label
+              htmlFor="aws-cidr-slider"
+              className="text-xs font-semibold text-slate-800 dark:text-slate-200"
+            >
+              Quy hoạch Subnet CIDR: <span className="font-mono text-violet-600 dark:text-violet-400">10.0.1.0/{trace.clampedPrefix}</span>
+            </label>
+            <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+              AWS luôn giữ lại 5 IP (.0, .1 Router, .2 DNS, .3 Dự phòng, Broadcast)
+            </span>
+          </div>
+
+          <input
+            id="aws-cidr-slider"
+            type="range"
+            min={16}
+            max={28}
+            step={1}
+            value={subnetPrefix}
+            onChange={(e) => setSubnetPrefix(Number(e.target.value))}
+            className="w-full accent-violet-500 cursor-pointer"
+          />
+
+          <div className="grid grid-cols-3 gap-3 font-mono tabular-nums">
+            <div className="rounded-lg border border-slate-200 dark:border-[#241E3D] bg-white dark:bg-[#110D22] p-3">
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                Tổng IP (2^{32 - trace.clampedPrefix})
+              </div>
+              <div className="mt-1 text-base font-bold text-slate-900 dark:text-slate-100">
+                {trace.totalIps.toLocaleString('en-US')}
+              </div>
+            </div>
+            <div className="rounded-lg border border-slate-200 dark:border-[#241E3D] bg-white dark:bg-[#110D22] p-3">
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                AWS Reserved IPs
+              </div>
+              <div className="mt-1 text-base font-bold text-amber-500">
+                -{trace.awsReservedIps} IP
+              </div>
+            </div>
+            <div className="rounded-lg border border-slate-200 dark:border-[#241E3D] bg-white dark:bg-[#110D22] p-3">
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                IP khả dụng cho ENI/EC2
+              </div>
+              <div className="mt-1 text-base font-bold text-emerald-600 dark:text-emerald-400">
+                {trace.usableHostIps.toLocaleString('en-US')}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Part 2: Bi-directional HTTPS Packet Tracer (Module 3 @ 42:46) */}
+        <div className="space-y-3">
+          <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+            Mô phỏng truy vết gói tin HTTPS khứ hồi (Tracing a Request Through Every Control):
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setRouteTableHasIgwOrNat((v) => !v)}
+              className={cn(
+                'rounded-lg border px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors',
+                routeTableHasIgwOrNat
+                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                  : 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+              )}
+            >
+              Route 0.0.0.0/0 → IGW: {routeTableHasIgwOrNat ? 'Có' : 'Thiếu'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setNaclAllowsInbound443((v) => !v)}
+              className={cn(
+                'rounded-lg border px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors',
+                naclAllowsInbound443
+                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                  : 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+              )}
+            >
+              NACL Inbound 443: {naclAllowsInbound443 ? 'ALLOW' : 'DENY'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSgAllowsInbound443((v) => !v)}
+              className={cn(
+                'rounded-lg border px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors',
+                sgAllowsInbound443
+                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                  : 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+              )}
+            >
+              SG Inbound 443 (Stateful): {sgAllowsInbound443 ? 'ALLOW' : 'DENY'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setNaclAllowsOutboundEphemeral((v) => !v)}
+              className={cn(
+                'rounded-lg border px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors',
+                naclAllowsOutboundEphemeral
+                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                  : 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+              )}
+            >
+              NACL Outbound Ephemeral (1024–65535):{' '}
+              {naclAllowsOutboundEphemeral ? 'ALLOW' : 'DENY'}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">
+            {hops.map((hop) => (
+              <div
+                key={hop.id}
+                className={cn(
+                  'rounded-lg border px-3 py-2.5 text-xs font-medium flex items-center justify-between gap-2',
+                  hop.passed
+                    ? 'border-emerald-500/35 bg-emerald-500/[0.06] text-emerald-800 dark:text-emerald-300'
+                    : 'border-rose-500/35 bg-rose-500/[0.08] text-rose-800 dark:text-rose-300'
+                )}
+              >
+                <span className="leading-snug">{hop.label}</span>
+                {hop.passed ? (
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                ) : (
+                  <XCircle className="h-3.5 w-3.5 shrink-0 text-rose-500" />
+                )}
+              </div>
+            ))}
+          </div>
+
+          <div
+            className={cn(
+              'rounded-lg border px-4 py-3 text-xs leading-relaxed flex items-start justify-between gap-3',
+              trace.roundTripSuccess
+                ? 'border-emerald-500/35 bg-emerald-500/[0.06] text-slate-800 dark:text-slate-200'
+                : 'border-rose-500/40 bg-rose-500/[0.08] text-slate-800 dark:text-slate-200'
+            )}
+          >
+            <div>
+              <span className="font-semibold">Chẩn đoán: </span>
+              <span>{trace.diagnosis}</span>
+            </div>
+            <span
+              className={cn(
+                'font-mono text-[11px] font-bold px-2 py-0.5 rounded shrink-0',
+                trace.flowLogAction === 'ACCEPT'
+                  ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-rose-500/20 text-rose-700 dark:text-rose-300'
+              )}
+            >
+              Flow Log: {trace.flowLogAction}
+            </span>
+          </div>
+        </div>
+      </div>
+    </SurfacePanel>
+  );
+}
+
 function SystemDesignLab({
   title,
   description,
@@ -908,6 +1305,240 @@ function SystemDesignLab({
             ? 'Cảnh báo tải DB > 4.000 QPS: nên tăng Cache Hit Rate, bổ sung Read Replicas hoặc tách hàng đợi ghi bất đồng bộ.'
             : 'Tải Database nằm trong ngưỡng an toàn của một cụm PostgreSQL Primary kết hợp Redis Cache.'}
         </p>
+      </div>
+    </SurfacePanel>
+  );
+}
+
+function SystemDesignResilienceLab({
+  title,
+  description,
+}: {
+  title: string;
+  description: string;
+}) {
+  const [failureRate, setFailureRate] = useState(70);
+  const [hasTimeout, setHasTimeout] = useState(true);
+  const [hasExponentialBackoffJitter, setHasExponentialBackoffJitter] =
+    useState(true);
+  const [hasCircuitBreaker, setHasCircuitBreaker] = useState(true);
+  const [hasBulkheadIsolation, setHasBulkheadIsolation] = useState(true);
+
+  const res = computeSystemDesignResilience({
+    downstreamFailureRatePct: failureRate,
+    hasTimeout,
+    hasExponentialBackoffJitter,
+    hasCircuitBreaker,
+    hasBulkheadIsolation,
+  });
+
+  return (
+    <SurfacePanel className="overflow-hidden">
+      <LabHeader
+        icon={<Activity className="h-4 w-4" />}
+        title={title}
+        description={description}
+        tag="Resilience & Fault Isolation"
+      />
+      <div className="p-5 space-y-5">
+        <div className="rounded-xl border border-slate-200 dark:border-[#241E3D] bg-slate-50/70 dark:bg-[#0A0816] p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label
+              htmlFor="sd-downstream-failure"
+              className="text-xs font-semibold text-slate-800 dark:text-slate-200"
+            >
+              Tỉ lệ lỗi / treo của Payment Service (Downstream):{' '}
+              <span className="font-mono text-rose-500">{failureRate}%</span>
+            </label>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setFailureRate(80);
+                  setHasTimeout(false);
+                  setHasExponentialBackoffJitter(false);
+                  setHasCircuitBreaker(false);
+                  setHasBulkheadIsolation(false);
+                }}
+                className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1 text-[11px] font-semibold text-rose-700 dark:text-rose-300 cursor-pointer"
+              >
+                Mô phỏng: Sập dây chuyền (Tắt phòng vệ)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFailureRate(80);
+                  setHasTimeout(true);
+                  setHasExponentialBackoffJitter(true);
+                  setHasCircuitBreaker(true);
+                  setHasBulkheadIsolation(true);
+                }}
+                className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 cursor-pointer"
+              >
+                Bật 4 lớp phòng vệ Senior
+              </button>
+            </div>
+          </div>
+
+          <input
+            id="sd-downstream-failure"
+            type="range"
+            min={0}
+            max={100}
+            step={10}
+            value={failureRate}
+            onChange={(e) => setFailureRate(Number(e.target.value))}
+            className="w-full accent-rose-500 cursor-pointer"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={() => setHasTimeout((v) => !v)}
+            className={cn(
+              'flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-left text-xs font-medium transition-colors cursor-pointer',
+              hasTimeout
+                ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                : 'border-rose-500/50 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+            )}
+          >
+            <span>1. Timeout (800ms thay vì treo 30s)</span>
+            <span className="font-mono font-bold">
+              {hasTimeout ? 'BẬT' : 'TẮT'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setHasExponentialBackoffJitter((v) => !v)}
+            className={cn(
+              'flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-left text-xs font-medium transition-colors cursor-pointer',
+              hasExponentialBackoffJitter
+                ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                : 'border-rose-500/50 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+            )}
+          >
+            <span>2. Retry Exponential Backoff + Jitter</span>
+            <span className="font-mono font-bold">
+              {hasExponentialBackoffJitter ? 'BẬT' : 'TẮT'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setHasCircuitBreaker((v) => !v)}
+            className={cn(
+              'flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-left text-xs font-medium transition-colors cursor-pointer',
+              hasCircuitBreaker
+                ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                : 'border-rose-500/50 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+            )}
+          >
+            <span>3. Circuit Breaker (Fast-Fail & Fallback)</span>
+            <span className="font-mono font-bold">
+              {hasCircuitBreaker ? 'BẬT' : 'TẮT'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setHasBulkheadIsolation((v) => !v)}
+            className={cn(
+              'flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-left text-xs font-medium transition-colors cursor-pointer',
+              hasBulkheadIsolation
+                ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                : 'border-rose-500/50 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+            )}
+          >
+            <span>4. Bulkhead (Cô lập khoang Thread Pool)</span>
+            <span className="font-mono font-bold">
+              {hasBulkheadIsolation ? 'BẬT' : 'TẮT'}
+            </span>
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono tabular-nums">
+          <div className="rounded-lg border border-slate-200 dark:border-[#241E3D] p-3">
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+              Trạng thái Circuit Breaker
+            </div>
+            <div
+              className={cn(
+                'mt-1 text-base font-bold',
+                res.circuitState === 'OPEN'
+                  ? 'text-amber-500'
+                  : res.circuitState === 'HALF_OPEN'
+                  ? 'text-violet-500'
+                  : 'text-emerald-600 dark:text-emerald-400'
+              )}
+            >
+              {res.circuitState}
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-slate-200 dark:border-[#241E3D] p-3">
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+              Độ trễ P99 phản hồi
+            </div>
+            <div
+              className={cn(
+                'mt-1 text-base font-bold',
+                res.p99ResponseMs > 2000
+                  ? 'text-rose-500'
+                  : 'text-emerald-600 dark:text-emerald-400'
+              )}
+            >
+              {res.p99ResponseMs.toLocaleString('en-US')} ms
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-slate-200 dark:border-[#241E3D] p-3">
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+              Thread Pool bị chiếm
+            </div>
+            <div
+              className={cn(
+                'mt-1 text-base font-bold',
+                res.activeThreadsUsedPct >= 90
+                  ? 'text-rose-500'
+                  : 'text-slate-900 dark:text-slate-100'
+              )}
+            >
+              {res.activeThreadsUsedPct}%
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-slate-200 dark:border-[#241E3D] p-3">
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+              API Xem Sản phẩm (Catalog)
+            </div>
+            <div
+              className={cn(
+                'mt-1 text-sm font-bold',
+                res.unrelatedCatalogHealthy
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : 'text-rose-500'
+              )}
+            >
+              {res.unrelatedCatalogHealthy ? 'SỐNG TỐT (200 OK)' : 'CHẾT CHÙM (503)'}
+            </div>
+          </div>
+        </div>
+
+        <div
+          className={cn(
+            'rounded-xl border px-4 py-3 text-xs leading-relaxed',
+            res.statusLevel === 'healthy'
+              ? 'border-emerald-500/35 bg-emerald-500/[0.06] text-slate-800 dark:text-slate-200'
+              : res.statusLevel === 'degraded'
+              ? 'border-amber-500/40 bg-amber-500/[0.08] text-slate-800 dark:text-slate-200'
+              : 'border-rose-500/40 bg-rose-500/[0.08] text-slate-800 dark:text-slate-200'
+          )}
+        >
+          <span className="font-semibold">Chẩn đoán kiến trúc: </span>
+          <span>{res.diagnosis}</span>
+        </div>
       </div>
     </SurfacePanel>
   );

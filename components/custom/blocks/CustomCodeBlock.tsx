@@ -155,7 +155,7 @@ const highlightCode = (code: string, language: string) => {
 
   if (lang === 'yaml' || lang === 'yml') {
     return html.replace(
-      /(#[^\n]*)|("[^"\n]*"|'[^'\n]*')|(^\s*[a-zA-Z0-9_.-]+)(?=\s*:)|(\b(?:true|false|null|\d+[a-z]*)\b)/gm,
+      /(#[^\n]*)|("[^"\n]*"|'[^'\n]*')|(^[ \t]*[a-zA-Z0-9_.-]+)(?=[ \t]*:)|(\b(?:true|false|null|\d+[a-z]*)\b)/gm,
       (match, comment, str, key, val) => {
         if (comment) return `<span class="${colors.comment}">${comment}</span>`;
         if (str) return `<span class="${colors.stringContent}">${str}</span>`;

@@ -78,15 +78,16 @@ export const LEARNING_TRACKS: LearningTrack[] = [
     id: 'sql',
     name: 'SQL & Cơ sở dữ liệu',
     shortName: 'SQL & DB',
-    tagline: 'B+Tree Index, EXPLAIN ANALYZE, ACID & Locking',
+    tagline:
+      'SQL Full Course (14 Modules), JOINs/CTE/Window, B+Tree Index & ACID Locking',
     phase: 3,
     estimatedWeeks: 4,
     accentHex: '#0EA5E9',
     modules: [
       {
         id: 'sql-indexing',
-        title: 'Indexing & Tối ưu truy vấn',
-        lessonIds: ['sql-btree-explain'],
+        title: 'Nền tảng SQL Toàn tập & Tối ưu Index',
+        lessonIds: ['sql-full-course-masterclass', 'sql-btree-explain'],
       },
       {
         id: 'sql-transactions',
@@ -120,7 +121,8 @@ export const LEARNING_TRACKS: LearningTrack[] = [
     id: 'aws',
     name: 'AWS Cloud',
     shortName: 'AWS Cloud',
-    tagline: 'VPC, ALB, ECS Fargate, S3, CloudFront, RDS & IAM',
+    tagline:
+      'AWS Networking Full Course, VPC/CIDR, NACL/SG, Peering/TGW, ECS, S3 & IAM',
     phase: 5,
     estimatedWeeks: 5,
     accentHex: '#EC4899',
@@ -128,7 +130,7 @@ export const LEARNING_TRACKS: LearningTrack[] = [
       {
         id: 'aws-infra',
         title: 'Mạng VPC & Triển khai Compute',
-        lessonIds: ['aws-vpc-alb-ecs'],
+        lessonIds: ['aws-networking-masterclass', 'aws-vpc-alb-ecs'],
       },
       {
         id: 'aws-services',
@@ -141,20 +143,36 @@ export const LEARNING_TRACKS: LearningTrack[] = [
     id: 'system-design',
     name: 'System Design',
     shortName: 'Sys Design',
-    tagline: 'Caching, Rate Limiting, Load Balancing & Event-Driven',
+    tagline:
+      'Trọn bộ 5 phần Architecture Patterns: Hexagonal, BFF/PubSub, Outbox, Circuit Breaker & Saga/CQRS',
     phase: 6,
     estimatedWeeks: 5,
     accentHex: '#6366F1',
     modules: [
       {
-        id: 'sd-scalability',
-        title: 'Caching & Ước lượng năng lực',
-        lessonIds: ['sd-caching-ratelimit'],
+        id: 'sd-mod1-architecture',
+        title: 'Phần 1: Kiến trúc Ứng dụng (04:27)',
+        lessonIds: ['sd-arch-hexagonal-monolith-microservices'],
       },
       {
-        id: 'sd-distributed',
-        title: 'Mở rộng phân tán & Message Queue',
+        id: 'sd-mod2-communication',
+        title: 'Phần 2: Giao tiếp Dịch vụ & Pub/Sub (21:26)',
+        lessonIds: ['sd-gateway-bff-ratelimit-pubsub'],
+      },
+      {
+        id: 'sd-mod3-messaging',
+        title: 'Phần 3: Tin nhắn Tin cậy & Outbox (47:34)',
         lessonIds: ['sd-lb-sharding-queue'],
+      },
+      {
+        id: 'sd-mod4-resilience',
+        title: 'Phần 4: Chịu lỗi & Circuit Breaker (1:13:14)',
+        lessonIds: ['sd-resilience-circuit-breaker-bulkhead'],
+      },
+      {
+        id: 'sd-mod5-distributed-data',
+        title: 'Phần 5: Cache, Saga & CQRS (1:38:07)',
+        lessonIds: ['sd-caching-ratelimit'],
       },
     ],
   },

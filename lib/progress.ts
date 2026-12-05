@@ -449,3 +449,437 @@ export function calculateCapstoneProgress(
     readinessPercent,
   };
 }
+
+export function computeAwsNetworkingPacketTrace(params: {
+  subnetPrefix: number;
+  routeTableHasIgwOrNat: boolean;
+  naclAllowsInbound443: boolean;
+  naclAllowsOutboundEphemeral: boolean;
+  sgAllowsInbound443: boolean;
+}): {
+  clampedPrefix: number;
+  totalIps: number;
+  awsReservedIps: number;
+  usableHostIps: number;
+  roundTripSuccess: boolean;
+  blockedAt:
+    | 'NONE'
+    | 'ROUTE_TABLE'
+    | 'NACL_INBOUND'
+    | 'SG_INBOUND'
+    | 'NACL_OUTBOUND_EPHEMERAL';
+  flowLogAction: 'ACCEPT' | 'REJECT';
+  diagnosis: string;
+} {
+  const clampedPrefix = Math.min(28, Math.max(16, Math.round(params.subnetPrefix)));
+  const totalIps = 2 ** (32 - clampedPrefix);
+  const awsReservedIps = 5;
+  const usableHostIps = Math.max(0, totalIps - awsReservedIps);
+
+  if (!params.routeTableHasIgwOrNat) {
+    return {
+      clampedPrefix,
+      totalIps,
+      awsReservedIps,
+      usableHostIps,
+      roundTripSuccess: false,
+      blockedAt: 'ROUTE_TABLE',
+      flowLogAction: 'REJECT',
+      diagnosis:
+        'Gói tin rớt ngay tại Route Table: Subnet thiếu route 0.0.0.0/0 trỏ ra Internet Gateway (hoặc NAT Gateway) nên không biết đường đi.',
+    };
+  }
+
+  if (!params.naclAllowsInbound443) {
+    return {
+      clampedPrefix,
+      totalIps,
+      awsReservedIps,
+      usableHostIps,
+      roundTripSuccess: false,
+      blockedAt: 'NACL_INBOUND',
+      flowLogAction: 'REJECT',
+      diagnosis:
+        'Bị chặn tại ranh giới Subnet (NACL Inbound): Network ACL chưa mở cổng TCP 443 chiều đi vào.',
+    };
+  }
+
+  if (!params.sgAllowsInbound443) {
+    return {
+      clampedPrefix,
+      totalIps,
+      awsReservedIps,
+      usableHostIps,
+      roundTripSuccess: false,
+      blockedAt: 'SG_INBOUND',
+      flowLogAction: 'REJECT',
+      diagnosis:
+        'Đi qua được NACL nhưng bị chặn tại ENI (Security Group Inbound): Security Group chưa cho phép TCP 443.',
+    };
+  }
+
+  if (!params.naclAllowsOutboundEphemeral) {
+    return {
+      clampedPrefix,
+      totalIps,
+      awsReservedIps,
+      usableHostIps,
+      roundTripSuccess: false,
+      blockedAt: 'NACL_OUTBOUND_EPHEMERAL',
+      flowLogAction: 'REJECT',
+      diagnosis:
+        'Bẫy Stateless kinh điển: Request vào tới EC2/ALB và đi qua được Security Group chiều về (nhờ Stateful), nhưng bị NACL Outbound chặn lại vì quên mở Ephemeral Ports (1024–65535)!',
+    };
+  }
+
+  return {
+    clampedPrefix,
+    totalIps,
+    awsReservedIps,
+    usableHostIps,
+    roundTripSuccess: true,
+    blockedAt: 'NONE',
+    flowLogAction: 'ACCEPT',
+    diagnosis:
+      'Gói tin HTTPS khứ hồi thành công (200 OK): Route Table thông suốt, NACL cho qua cả chiều vào (443) lẫn chiều ra (Ephemeral 1024–65535), và Security Group Stateful tự động cho phép phản hồi.',
+  };
+}
+
+export type SqlPlaygroundScenarioId =
+  | 'left-join-on-vs-where'
+  | 'not-in-null-trap'
+  | 'window-top-n-ranking'
+  | 'float-vs-numeric-money';
+
+export interface SqlPlaygroundResult {
+  scenarioId: SqlPlaygroundScenarioId;
+  mode: 'pitfall' | 'senior';
+  sqlSnippet: string;
+  returnedRowCount: number;
+  executionNote: string;
+  sampleRows: { col1: string; col2: string; col3: string }[];
+  verdict: string;
+}
+
+export function computeSqlQueryPlayground(
+  scenarioId: SqlPlaygroundScenarioId,
+  mode: 'pitfall' | 'senior'
+): SqlPlaygroundResult {
+  switch (scenarioId) {
+    case 'left-join-on-vs-where': {
+      if (mode === 'pitfall') {
+        return {
+          scenarioId,
+          mode,
+          sqlSnippet: `SELECT c.name, COUNT(o.id) AS paid_orders
+FROM customers c
+LEFT JOIN orders o ON o.customer_id = c.id
+WHERE o.status = 'PAID' -- BẪY: Biến LEFT JOIN thành INNER JOIN!
+GROUP BY c.id, c.name;`,
+          returnedRowCount: 2,
+          executionNote:
+            'Khách hàng chưa có đơn hàng sẽ có o.status = NULL. Điều kiện WHERE o.status = \'PAID\' loại bỏ luôn các dòng NULL này!',
+          sampleRows: [
+            { col1: 'Nguyễn Minh An', col2: '3 đơn PAID', col3: 'Hiển thị' },
+            { col1: 'Trần Thu Hà', col2: '1 đơn PAID', col3: 'Hiển thị' },
+          ],
+          verdict:
+            'Mất dữ liệu báo cáo: Khách hàng mới "Lê Hoàng Nam" (0 đơn hàng) bị biến mất hoàn toàn khỏi danh sách.',
+        };
+      }
+      return {
+        scenarioId,
+        mode,
+        sqlSnippet: `SELECT c.name, COUNT(o.id) AS paid_orders
+FROM customers c
+LEFT JOIN orders o
+  ON o.customer_id = c.id
+ AND o.status = 'PAID' -- CHUẨN: Lọc ngay trong mệnh đề ON
+GROUP BY c.id, c.name;`,
+        returnedRowCount: 3,
+        executionNote:
+          'Đặt điều kiện lọc bảng bên phải trong ON giúp giữ nguyên mọi khách hàng bên bảng trái và đếm chính xác COUNT(o.id) = 0 cho dòng NULL.',
+        sampleRows: [
+          { col1: 'Nguyễn Minh An', col2: '3 đơn PAID', col3: 'Đầy đủ' },
+          { col1: 'Trần Thu Hà', col2: '1 đơn PAID', col3: 'Đầy đủ' },
+          { col1: 'Lê Hoàng Nam', col2: '0 đơn PAID', col3: 'Giữ nguyên (0)' },
+        ],
+        verdict:
+          'Chính xác 100%: Giữ đủ 3/3 khách hàng và phân biệt rõ COUNT(o.id) = 0 với COUNT(*).',
+      };
+    }
+
+    case 'not-in-null-trap': {
+      if (mode === 'pitfall') {
+        return {
+          scenarioId,
+          mode,
+          sqlSnippet: `-- Giả sử bảng blacklisted_ips có 1 dòng chứa user_id = NULL
+SELECT id, email FROM users
+WHERE id NOT IN (
+  SELECT user_id FROM blacklisted_ips
+);`,
+          returnedRowCount: 0,
+          executionNote:
+            'Trong logic 3 giá trị (Three-Valued Logic) của SQL: id NOT IN (10, NULL) tương đương (id <> 10 AND id <> NULL), luôn trả về UNKNOWN!',
+          sampleRows: [
+            {
+              col1: '(0 rows returned)',
+              col2: 'id <> NULL là UNKNOWN',
+              col3: 'Rỗng toàn bộ!',
+            },
+          ],
+          verdict:
+            'Thảm họa ngầm trên Production: Chỉ một dòng NULL lọt vào bảng con làm truy vấn NOT IN trả về 0 kết quả.',
+        };
+      }
+      return {
+        scenarioId,
+        mode,
+        sqlSnippet: `SELECT u.id, u.email FROM users u
+WHERE NOT EXISTS (
+  SELECT 1 FROM blacklisted_ips b
+  WHERE b.user_id = u.id
+);`,
+        returnedRowCount: 3,
+        executionNote:
+          'NOT EXISTS kiểm tra sự tồn tại của dòng khớp theo từng khóa u.id, hoàn toàn miễn nhiễm với các dòng NULL trong bảng con và tận dụng Index tối ưu.',
+        sampleRows: [
+          { col1: 'user_01 (an@devpath.vn)', col2: 'Hợp lệ', col3: 'An toàn trước NULL' },
+          { col1: 'user_02 (ha@devpath.vn)', col2: 'Hợp lệ', col3: 'An toàn trước NULL' },
+          { col1: 'user_03 (nam@devpath.vn)', col2: 'Hợp lệ', col3: 'An toàn trước NULL' },
+        ],
+        verdict:
+          'Chuẩn Senior (Module 8 @ 2:08:14): Luôn ưu tiên NOT EXISTS (hoặc Anti-Join LEFT JOIN ... IS NULL) thay cho NOT IN.',
+      };
+    }
+
+    case 'window-top-n-ranking': {
+      if (mode === 'pitfall') {
+        return {
+          scenarioId,
+          mode,
+          sqlSnippet: `-- Dùng ROW_NUMBER() khi có 2 cuốn sách đồng doanh thu cao nhất ($500)
+SELECT category, title, revenue,
+  ROW_NUMBER() OVER (PARTITION BY category ORDER BY revenue DESC) AS rn
+FROM books;`,
+          returnedRowCount: 3,
+          executionNote:
+            'ROW_NUMBER() luôn đánh số 1, 2, 3 khác nhau kể cả khi giá trị bằng nhau — nếu lọc rn = 1 sẽ làm mất ngẫu nhiên 1 cuốn sách đồng hạng nhất.',
+          sampleRows: [
+            { col1: 'Clean Architecture ($500)', col2: 'ROW_NUMBER = 1', col3: 'Được chọn' },
+            { col1: 'Designing Data-Intensive Apps ($500)', col2: 'ROW_NUMBER = 2', col3: 'Bị bỏ sót dù đồng $500!' },
+            { col1: 'PostgreSQL Internals ($320)', col2: 'ROW_NUMBER = 3', col3: 'Hạng 3' },
+          ],
+          verdict:
+            'Cần lưu ý: ROW_NUMBER() phù hợp khi cần khử trùng lặp (deduplicate) đúng 1 dòng, nhưng sẽ bỏ sót đồng hạng khi xếp hạng Top-N.',
+        };
+      }
+      return {
+        scenarioId,
+        mode,
+        sqlSnippet: `-- Dùng DENSE_RANK() để giữ trọn các cuốn sách đồng hạng và không bị nhảy bậc
+WITH ranked_books AS (
+  SELECT category, title, revenue,
+    DENSE_RANK() OVER (PARTITION BY category ORDER BY revenue DESC) AS rnk
+  FROM books
+)
+SELECT * FROM ranked_books WHERE rnk <= 2;`,
+        returnedRowCount: 3,
+        executionNote:
+          'DENSE_RANK() gán cùng hạng 1 cho 2 cuốn đồng $500 và cuốn tiếp theo nhận hạng 2 (không nhảy cóc sang 3 như RANK).',
+        sampleRows: [
+          { col1: 'Clean Architecture ($500)', col2: 'DENSE_RANK = 1', col3: 'Đồng hạng 1' },
+          { col1: 'Designing Data-Intensive Apps ($500)', col2: 'DENSE_RANK = 1', col3: 'Đồng hạng 1' },
+          { col1: 'PostgreSQL Internals ($320)', col2: 'DENSE_RANK = 2', col3: 'Hạng 2 (không nhảy bậc)' },
+        ],
+        verdict:
+          'Chuẩn bài toán Top-N mỗi nhóm (Module 9 @ 2:21:01): Kết hợp CTE + DENSE_RANK() OVER (PARTITION BY ...).',
+      };
+    }
+
+    case 'float-vs-numeric-money': {
+      if (mode === 'pitfall') {
+        return {
+          scenarioId,
+          mode,
+          sqlSnippet: `-- BẪY MODULE 2 (28:44): Lưu tiền tệ bằng kiểu số thực dấu phẩy động FLOAT/REAL
+CREATE TABLE book_orders (
+  id BIGINT PRIMARY KEY,
+  price DOUBLE PRECISION
+);
+SELECT 0.1::FLOAT + 0.2::FLOAT AS total;`,
+          returnedRowCount: 1,
+          executionNote:
+            'Số dấu phẩy động nhị phân IEEE 754 không thể biểu diễn chính xác 0.1 và 0.2 trong hệ cơ số 2, gây sai số tích lũy khi cộng hàng triệu giao dịch.',
+          sampleRows: [
+            {
+              col1: '0.1 + 0.2 (FLOAT)',
+              col2: '0.30000000000000004',
+              col3: 'Lệch đối soát kế toán!',
+            },
+          ],
+          verdict:
+            'Vi phạm nguyên tắc "A table is a promise": Không bao giờ dùng FLOAT/REAL/DOUBLE cho tiền tệ hoặc số dư tài chính.',
+        };
+      }
+      return {
+        scenarioId,
+        mode,
+        sqlSnippet: `-- CHUẨN PRODUCTION: Dùng NUMERIC(12, 2) hoặc lưu số nguyên đơn vị nhỏ nhất (cents/VND)
+CREATE TABLE book_orders (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  price NUMERIC(12, 2) NOT NULL CHECK (price >= 0)
+);
+SELECT 0.10::NUMERIC(12,2) + 0.20::NUMERIC(12,2) AS total;`,
+        returnedRowCount: 1,
+        executionNote:
+          'NUMERIC(precision, scale) lưu trữ chính xác từng chữ số thập phân (exact decimal arithmetic) kết hợp CHECK constraint bảo vệ toàn vẹn dữ liệu ngay tại tầng bảng.',
+        sampleRows: [
+          {
+            col1: '0.10 + 0.20 (NUMERIC)',
+            col2: '0.30',
+            col3: 'Chính xác tuyệt đối 100%',
+          },
+        ],
+        verdict:
+          'Chuẩn tài chính doanh nghiệp: NUMERIC(p, s) hoặc BIGINT (đơn vị xu/đồng) + ràng buộc NOT NULL & CHECK.',
+      };
+    }
+  }
+}
+
+export interface SystemDesignResilienceInput {
+  downstreamFailureRatePct: number;
+  hasTimeout: boolean;
+  hasExponentialBackoffJitter: boolean;
+  hasCircuitBreaker: boolean;
+  hasBulkheadIsolation: boolean;
+}
+
+export interface SystemDesignResilienceResult {
+  circuitState: 'CLOSED' | 'OPEN' | 'HALF_OPEN';
+  p99ResponseMs: number;
+  activeThreadsUsedPct: number;
+  retryAmplificationLabel: string;
+  unrelatedCatalogHealthy: boolean;
+  statusLevel: 'healthy' | 'degraded' | 'cascading-outage';
+  diagnosis: string;
+}
+
+export function computeSystemDesignResilience(
+  input: SystemDesignResilienceInput
+): SystemDesignResilienceResult {
+  const failureRate = Math.min(100, Math.max(0, Math.round(input.downstreamFailureRatePct)));
+
+  const circuitState: 'CLOSED' | 'OPEN' | 'HALF_OPEN' =
+    !input.hasCircuitBreaker
+      ? 'CLOSED'
+      : failureRate >= 50
+      ? 'OPEN'
+      : failureRate >= 20
+      ? 'HALF_OPEN'
+      : 'CLOSED';
+
+  let p99ResponseMs = 120;
+  if (failureRate === 0) {
+    p99ResponseMs = 110;
+  } else if (circuitState === 'OPEN') {
+    p99ResponseMs = 15;
+  } else if (!input.hasTimeout) {
+    p99ResponseMs = 30000;
+  } else if (!input.hasExponentialBackoffJitter) {
+    p99ResponseMs = 2400;
+  } else {
+    p99ResponseMs = 850;
+  }
+
+  const retryAmplificationLabel =
+    failureRate === 0
+      ? '1.0x (Bình thường)'
+      : circuitState === 'OPEN'
+      ? '0.05x (Ngắt mạch Fast-Fail)'
+      : input.hasExponentialBackoffJitter
+      ? '1.2x (Backoff + Random Jitter)'
+      : '4.0x (Bão Retry đồng loạt!)';
+
+  let activeThreadsUsedPct = 18;
+  if (failureRate > 0) {
+    if (circuitState === 'OPEN' && input.hasBulkheadIsolation) {
+      activeThreadsUsedPct = 22;
+    } else if (circuitState === 'OPEN') {
+      activeThreadsUsedPct = 35;
+    } else if (input.hasBulkheadIsolation && input.hasTimeout) {
+      activeThreadsUsedPct = 38;
+    } else if (input.hasBulkheadIsolation && !input.hasTimeout) {
+      activeThreadsUsedPct = 50;
+    } else if (!input.hasTimeout) {
+      activeThreadsUsedPct = 100;
+    } else {
+      activeThreadsUsedPct = Math.min(95, 40 + Math.round(failureRate * 0.5));
+    }
+  }
+
+  const unrelatedCatalogHealthy =
+    failureRate === 0 ||
+    input.hasBulkheadIsolation ||
+    circuitState === 'OPEN' ||
+    activeThreadsUsedPct < 85;
+
+  if (failureRate === 0) {
+    return {
+      circuitState,
+      p99ResponseMs,
+      activeThreadsUsedPct,
+      retryAmplificationLabel,
+      unrelatedCatalogHealthy: true,
+      statusLevel: 'healthy',
+      diagnosis:
+        'Dịch vụ đích (Payment Service) đang phản hồi khỏe mạnh (0% lỗi). Mạch đóng (CLOSED), mọi luồng thực thi bình thường.',
+    };
+  }
+
+  if (!unrelatedCatalogHealthy) {
+    return {
+      circuitState,
+      p99ResponseMs,
+      activeThreadsUsedPct,
+      retryAmplificationLabel,
+      unrelatedCatalogHealthy,
+      statusLevel: 'cascading-outage',
+      diagnosis:
+        'Sập dây chuyền (Cascading Failure)! Do thiếu Timeout, Circuit Breaker và Bulkhead, các luồng bị treo 30s chờ Payment Service làm cạn 100% Thread Pool — kéo sập luôn cả API Xem sản phẩm & Tìm kiếm!',
+    };
+  }
+
+  if (
+    circuitState === 'OPEN' &&
+    input.hasBulkheadIsolation &&
+    input.hasExponentialBackoffJitter &&
+    input.hasTimeout
+  ) {
+    return {
+      circuitState,
+      p99ResponseMs,
+      activeThreadsUsedPct,
+      retryAmplificationLabel,
+      unrelatedCatalogHealthy: true,
+      statusLevel: 'healthy',
+      diagnosis:
+        'Chuẩn Senior Resilience (Module 4): Circuit Breaker tự động chuyển sang OPEN khi lỗi vượt ngưỡng, trả ngay Fallback (Graceful Degradation) trong 15ms; Bulkhead cô lập khoang luồng giúp trang Sản phẩm hoạt động mượt 100%.',
+    };
+  }
+
+  return {
+    circuitState,
+    p99ResponseMs,
+    activeThreadsUsedPct,
+    retryAmplificationLabel,
+    unrelatedCatalogHealthy,
+    statusLevel: 'degraded',
+    diagnosis:
+      'Hệ thống đang chịu lỗi cục bộ nhưng chưa tối ưu hoàn toàn: hãy bật đủ 4 lớp phòng vệ (Timeout + Exponential Backoff & Jitter + Circuit Breaker + Bulkhead) để cắt bão Retry và phản hồi Fallback tức thì.',
+  };
+}
+
+

@@ -272,4 +272,75 @@ test('buildTrackNavCatalog and getLessonHref generate standard Next.js App Route
   });
 });
 
+test('computeAwsNetworkingPacketTrace calculates AWS 5 reserved IPs and detects stateless NACL ephemeral drop', async () => {
+  const { computeAwsNetworkingPacketTrace } = await import('./progress');
 
+  const healthy24 = computeAwsNetworkingPacketTrace({
+    subnetPrefix: 24,
+    routeTableHasIgwOrNat: true,
+    naclAllowsInbound443: true,
+    naclAllowsOutboundEphemeral: true,
+    sgAllowsInbound443: true,
+  });
+  assert.equal(healthy24.totalIps, 256);
+  assert.equal(healthy24.awsReservedIps, 5);
+  assert.equal(healthy24.usableHostIps, 251);
+  assert.equal(healthy24.roundTripSuccess, true);
+  assert.equal(healthy24.blockedAt, 'NONE');
+  assert.equal(healthy24.flowLogAction, 'ACCEPT');
+
+  const ephemeralBlocked28 = computeAwsNetworkingPacketTrace({
+    subnetPrefix: 28,
+    routeTableHasIgwOrNat: true,
+    naclAllowsInbound443: true,
+    naclAllowsOutboundEphemeral: false,
+    sgAllowsInbound443: true,
+  });
+  assert.equal(ephemeralBlocked28.totalIps, 16);
+  assert.equal(ephemeralBlocked28.usableHostIps, 11);
+  assert.equal(ephemeralBlocked28.roundTripSuccess, false);
+  assert.equal(ephemeralBlocked28.blockedAt, 'NACL_OUTBOUND_EPHEMERAL');
+  assert.equal(ephemeralBlocked28.flowLogAction, 'REJECT');
+});
+
+test('computeSqlQueryPlayground models LEFT JOIN ON vs WHERE and NOT IN NULL trap accurately', async () => {
+  const { computeSqlQueryPlayground } = await import('./progress');
+
+  const joinPitfall = computeSqlQueryPlayground('left-join-on-vs-where', 'pitfall');
+  const joinSenior = computeSqlQueryPlayground('left-join-on-vs-where', 'senior');
+  assert.equal(joinPitfall.returnedRowCount, 2);
+  assert.equal(joinSenior.returnedRowCount, 3);
+
+  const nullTrap = computeSqlQueryPlayground('not-in-null-trap', 'pitfall');
+  const notExistsFix = computeSqlQueryPlayground('not-in-null-trap', 'senior');
+  assert.equal(nullTrap.returnedRowCount, 0);
+  assert.equal(notExistsFix.returnedRowCount, 3);
+});
+
+test('computeSystemDesignResilience models cascading thread exhaustion vs circuit breaker and bulkhead isolation', async () => {
+  const { computeSystemDesignResilience } = await import('./progress');
+
+  const cascading = computeSystemDesignResilience({
+    downstreamFailureRatePct: 80,
+    hasTimeout: false,
+    hasExponentialBackoffJitter: false,
+    hasCircuitBreaker: false,
+    hasBulkheadIsolation: false,
+  });
+  assert.equal(cascading.circuitState, 'CLOSED');
+  assert.equal(cascading.activeThreadsUsedPct, 100);
+  assert.equal(cascading.unrelatedCatalogHealthy, false);
+  assert.equal(cascading.statusLevel, 'cascading-outage');
+
+  const resilient = computeSystemDesignResilience({
+    downstreamFailureRatePct: 80,
+    hasTimeout: true,
+    hasExponentialBackoffJitter: true,
+    hasCircuitBreaker: true,
+    hasBulkheadIsolation: true,
+  });
+  assert.equal(resilient.circuitState, 'OPEN');
+  assert.equal(resilient.p99ResponseMs, 15);
+  assert.equal(resilient.unrelatedCatalogHealthy, true);
+  assert.equal(resilient.statusLevel, 'healthy');
+});
